@@ -1,0 +1,53 @@
+name: Dispatch harmless Radius delete qualification as Actions
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Immutable qualification release tag
+        required: true
+        type: string
+      commit:
+        description: Verified fixture commit
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    if: github.repository == 'nellshamrell/deployment-provenance-public-fixture' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch only the harmless fixture
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALIFICATION_TAG: ${{ inputs.tag }}
+          QUALIFICATION_COMMIT: ${{ inputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$QUALIFICATION_TAG" =~ ^radius-delete-workflows-qualification-[0-9]+$ ]]
+          [[ "$QUALIFICATION_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          base="/repos/$GITHUB_REPOSITORY"
+          workflow="$base/actions/workflows/qualify-application-delete.yml"
+          test "$(gh api "$workflow" --jq .path)" = ".github/workflows/qualify-application-delete.yml"
+          test "$(gh api "$base/releases/tags/$QUALIFICATION_TAG" --jq '.immutable and (.draft | not)')" = true
+          test "$(gh api "$base/commits/$QUALIFICATION_TAG" --jq .sha)" = "$QUALIFICATION_COMMIT"
+          contents="$base/contents/.github/workflows"
+          test "$(gh api "$contents/qualify-application-delete.yml?ref=$QUALIFICATION_COMMIT" --jq .sha)" = 7468bd57bcda27f87970e72dc4ea3bef254f11c3
+          test "$(gh api "$contents/qualify-application-delete-reusable.yml?ref=$QUALIFICATION_COMMIT" --jq .sha)" = ef764864042bc2c9ff5b20fc59a805a996c4fc83
+          workflow_id="$(gh api "$workflow" --jq .id)"
+          [[ "$workflow_id" =~ ^[0-9]+$ ]]
+          correlation="dep-$(cat /proc/sys/kernel/random/uuid)"
+          jq -n --arg ref "$QUALIFICATION_TAG" --arg id "$correlation" \
+            '{ref: $ref, return_run_details: true, inputs: {
+              application: "qualification", environment: "radius-delete-qualification",
+              correlation_id: $id, force: false, approved_provider: "azure",
+              approved_deployment_id: "1", approved_run_id: "1", approved_run_attempt: "1"
+            }}' |
+            gh api --include --method POST "$base/actions/workflows/$workflow_id/dispatches" \
+              -H 'X-GitHub-Api-Version: 2026-03-10' --input -
+          printf 'Qualification correlation: %s\n' "$correlation"
