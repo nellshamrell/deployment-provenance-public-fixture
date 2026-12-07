@@ -37,8 +37,8 @@ jobs:
           test "$(gh api "$base/releases/tags/$QUALIFICATION_TAG" --jq '.immutable and (.draft | not)')" = true
           test "$(gh api "$base/commits/$QUALIFICATION_TAG" --jq .sha)" = "$QUALIFICATION_COMMIT"
           contents="$base/contents/.github/workflows"
-          test "$(gh api "$contents/qualify-application-delete.yml?ref=$QUALIFICATION_COMMIT" --jq .sha)" = 7468bd57bcda27f87970e72dc4ea3bef254f11c3
-          test "$(gh api "$contents/qualify-application-delete-reusable.yml?ref=$QUALIFICATION_COMMIT" --jq .sha)" = ef764864042bc2c9ff5b20fc59a805a996c4fc83
+          test "$(gh api "$contents/qualify-application-delete.yml?ref=$QUALIFICATION_COMMIT" --jq .sha)" = 868cad46039699b574479c874b27b1f1a301421a
+          test "$(gh api "$contents/qualify-application-delete-reusable.yml?ref=$QUALIFICATION_COMMIT" --jq .sha)" = 778b181127d709ff0513bc5368a62c74b4a3dbfb
           workflow_id="$(gh api "$workflow" --jq .id)"
           [[ "$workflow_id" =~ ^[0-9]+$ ]]
           correlation="dep-$(cat /proc/sys/kernel/random/uuid)"
